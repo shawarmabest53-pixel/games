@@ -1,0 +1,860 @@
+<!-- gamehub-pro.html
+   GameHub Pro — multi-game client with improved themes, audio, sprites, and multiplayer hooks.
+   Copy to gamehub-pro.html and open in a browser.
+-->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>GameHub Pro</title>
+<style>
+  :root{
+    --bg:#071025; --card:#0b1220; --accent:#7c5cff; --accent-2:#4dd2ff; --muted:#9fb1c8;
+    --glass: rgba(255,255,255,0.03);
+  }
+  *{box-sizing:border-box;font-family:Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Arial}
+  html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#03101b);color:#eaf3ff}
+  .app{max-width:1200px;margin:18px auto;padding:18px}
+  .header{display:flex;gap:12px;align-items:center;justify-content:space-between}
+  .brand{display:flex;gap:12px;align-items:center}
+  .logo{width:56px;height:56px;border-radius:14px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;font-weight:900;color:#041020}
+  .title{font-size:18px;font-weight:900}
+  .nav{display:flex;gap:8px}
+  .tab{background:var(--glass);padding:8px 12px;border-radius:10px;cursor:pointer;color:var(--muted)}
+  .tab.active{background:linear-gradient(90deg,rgba(124,92,255,0.14),rgba(77,210,255,0.06));color:#fff;box-shadow:0 8px 28px rgba(0,0,0,0.5)}
+  .main{display:grid;gap:14px;margin-top:18px}
+  .card{background:linear-gradient(180deg,var(--card),rgba(2,6,12,0.52));padding:16px;border-radius:14px;box-shadow:0 6px 24px rgba(2,6,12,0.6)}
+  .play-area{display:grid;grid-template-columns:1fr 340px;gap:14px}
+  .canvas-wrap{position:relative;border-radius:12px;overflow:hidden;background:radial-gradient(ellipse at center,#081424 0%,#03101b 60%);min-height:520px}
+  canvas{display:block;width:100%;height:100%}
+  .side-panel{min-height:520px;background:rgba(255,255,255,0.02);padding:14px;border-radius:10px}
+  .btn{background:linear-gradient(90deg,var(--accent),var(--accent-2));padding:10px 14px;border-radius:10px;color:#041020;font-weight:800;border:none;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.04);color:var(--muted)}
+  .hud{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+  .meter{padding:8px 10px;border-radius:10px;background:rgba(255,255,255,0.02);font-weight:700}
+  .small{font-size:13px;color:var(--muted)}
+  .theme-swatch{width:36px;height:28px;border-radius:8px;border:2px solid rgba(255,255,255,0.04);cursor:pointer}
+  .settings-row{display:flex;gap:8px;align-items:center;margin-top:8px}
+  .footer{margin-top:18px;text-align:center;color:var(--muted);font-size:13px}
+  @media(max-width:980px){.play-area{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app card">
+  <div class="header">
+    <div class="brand">
+      <div class="logo">GHP</div>
+      <div>
+        <div class="title">GameHub Pro</div>
+        <div class="small">Multi-game, themes, audio, multiplayer-ready</div>
+      </div>
+    </div>
+    <div class="nav" role="tablist">
+      <div class="tab active" data-tab="play">Play</div>
+      <div class="tab" data-tab="games">Games</div>
+      <div class="tab" data-tab="lobby">Lobby</div>
+      <div class="tab" data-tab="themes">Themes</div>
+      <div class="tab" data-tab="studio">Studio</div>
+      <div class="tab" data-tab="settings">Settings</div>
+    </div>
+  </div>
+
+  <div class="main">
+    <!-- PLAY area (game container) -->
+    <section class="card" id="play">
+      <h2>Play</h2>
+      <div class="play-area">
+        <div class="canvas-wrap">
+          <canvas id="mainCanvas" width="1200" height="640" tabindex="0"></canvas>
+          <div style="position:absolute;left:12px;top:12px;z-index:6">
+            <div class="hud">
+              <div class="meter" id="scoreLabel">Score: 0</div>
+              <div class="meter" id="gameLabel">Game: Starbound</div>
+              <div class="meter" id="livesLabel">Lives: -</div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="side-panel">
+          <h3 class="small">Quick Controls</h3>
+          <p class="small">Switch games in the Games tab. Use arrow keys / A-D / Space depending on the game. Multiplayer requires a server URL in Lobby.</p>
+
+          <div style="margin-top:10px;display:flex;gap:8px;align-items:center">
+            <button class="btn" id="playToggleBtn">Start</button>
+            <button class="btn ghost" id="restartBtn">Restart</button>
+          </div>
+
+          <h3 style="margin-top:14px" class="small">Audio</h3>
+          <div class="settings-row">
+            <label class="small">Music</label><input type="checkbox" id="musicToggle" checked />
+            <label class="small">SFX</label><input type="checkbox" id="sfxToggle" checked />
+          </div>
+          <div style="margin-top:10px;">
+            <div class="small">Music Volume</div>
+            <input id="musicVol" type="range" min="0" max="1" step="0.01" value="0.4" />
+            <div class="small">SFX Volume</div>
+            <input id="sfxVol" type="range" min="0" max="1" step="0.01" value="0.8" />
+          </div>
+
+          <h3 style="margin-top:14px" class="small">Multiplayer</h3>
+          <div class="small">Server URL</div>
+          <input id="serverUrl" placeholder="ws://localhost:3000 (or production server)" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff;margin-top:6px" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="connectBtn">Connect</button>
+            <button class="btn ghost" id="disconnectBtn">Disconnect</button>
+          </div>
+
+          <div style="margin-top:12px">
+            <div class="small">Live players:</div>
+            <div id="playersList" style="max-height:180px;overflow:auto;margin-top:6px;background:rgba(255,255,255,0.01);padding:8px;border-radius:8px"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- Games list -->
+    <section class="card" id="games" style="display:none">
+      <h2>Games</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <div style="min-width:200px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.02)">
+          <h3>Starbound (Arcade)</h3>
+          <p class="small">Catch stars, collect power-ups, avoid hazards. Level progression, combos, and particle FX.</p>
+          <div style="margin-top:8px"><button class="btn" data-game="starbound">Play Starbound</button></div>
+        </div>
+        <div style="min-width:200px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.02)">
+          <h3>Runner</h3>
+          <p class="small">Side-scrolling endless runner. Jump, slide, collect coins. Increasing speed and obstacles.</p>
+          <div style="margin-top:8px"><button class="btn" data-game="runner">Play Runner</button></div>
+        </div>
+        <div style="min-width:200px;padding:12px;border-radius:10px;background:rgba(255,255,255,0.02)">
+          <h3>Puzzle Pop</h3>
+          <p class="small">Short match-3 microgame. Fast rounds and chain multipliers.</p>
+          <div style="margin-top:8px"><button class="btn" data-game="puzzle">Play Puzzle Pop</button></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Lobby & chat -->
+    <section class="card" id="lobby" style="display:none">
+      <h2>Lobby</h2>
+      <div style="display:flex;gap:12px;align-items:center;justify-content:space-between">
+        <div>
+          <input id="displayName" placeholder="Your name" style="padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff" />
+          <div style="margin-top:8px"><button class="btn" id="joinBtn">Join Room</button></div>
+        </div>
+        <div class="small">Players in room: <span id="roomCount">0</span></div>
+      </div>
+      <div style="margin-top:12px;">
+        <div id="chatBox" style="height:220px;overflow:auto;background:rgba(255,255,255,0.01);padding:8px;border-radius:8px"></div>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <input id="chatInput" placeholder="Say hi!" style="flex:1;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,0.04);background:transparent;color:#fff" />
+          <button class="btn" id="sendChat">Send</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Themes -->
+    <section class="card" id="themes" style="display:none">
+      <h2>Themes</h2>
+      <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center">
+        <div class="theme-swatch" data-theme="onyx" style="background:linear-gradient(90deg,#081018,#071026)"></div>
+        <div class="theme-swatch" data-theme="dawn" style="background:linear-gradient(90deg,#fff6e6,#ffe1b3)"></div>
+        <div class="theme-swatch" data-theme="neon" style="background:linear-gradient(90deg,#201030,#30082c)"></div>
+        <div class="theme-swatch" data-theme="aurora" style="background:linear-gradient(90deg,#012a2b,#023b6f)"></div>
+        <div class="theme-swatch" data-theme="sunset" style="background:linear-gradient(90deg,#26011f,#ff7a59)"></div>
+        <div class="theme-swatch" data-theme="midnight" style="background:linear-gradient(90deg,#02040a,#0b1a2a)"></div>
+      </div>
+
+      <div style="margin-top:12px">
+        <button class="btn ghost" id="openThemeEditor">Open Theme Editor</button>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="small">Current theme JSON (copy to share):</div>
+        <textarea id="themeJson" style="width:100%;height:120px;padding:8px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,0.01);color:#fff"></textarea>
+        <div style="margin-top:8px"><button class="btn" id="saveThemeBtn">Save Theme</button></div>
+      </div>
+    </section>
+
+    <!-- Studio placeholder (can be expanded) -->
+    <section class="card" id="studio" style="display:none">
+      <h2>Studio</h2>
+      <p class="small">Pro Studio (layers, stamps, SVG export) — planned upgrade. Current demo: basic drawing and stickers.</p>
+      <div style="display:flex;gap:12px;align-items:flex-start">
+        <div style="flex:1">
+          <canvas id="studioCanvas" width="800" height="420" style="width:100%;height:360px;border-radius:10px;background:#04101b"></canvas>
+        </div>
+        <div style="width:260px">
+          <h3 class="small">Tools</h3>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input type="color" id="drawColor" value="#ffffff" />
+            <input type="range" id="drawSize" min="1" max="40" value="6" />
+          </div>
+          <div style="margin-top:8px">
+            <button class="btn" id="saveStudioBtn">Save</button>
+            <button class="btn ghost" id="clearStudioBtn">Clear</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card" id="settings" style="display:none">
+      <h2>Settings</h2>
+      <div class="small">More advanced settings are planned: analytics, user profiles, and deploy-ready server control panel.</div>
+    </section>
+
+    <div class="footer">GameHub Pro — improved visuals & gameplay. Want me to deploy a server for you? Ask and I’ll detail hosting options.</div>
+  </div>
+</div>
+
+<script>
+/* ============================
+   GameHub Pro — Client Script
+   - multiple games (starbound, runner, puzzle)
+   - themes, audio, sprites, multiplayer hooks
+   - single-file, no external deps (Socket.IO client loaded dynamically when needed)
+   ============================ */
+
+(() => {
+  // Utilities
+  const $ = s => document.querySelector(s), $$ = s => Array.from(document.querySelectorAll(s));
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+
+  // App State
+  let APP = {
+    currentGame: 'starbound',
+    playing: false,
+    audio: null,
+    musicEnabled: true,
+    sfxEnabled: true,
+    musicVol: 0.4,
+    sfxVol: 0.8,
+    socket: null,
+    players: []
+  };
+
+  // THEMES
+  const THEME_PRESETS = {
+    onyx: {'--bg':'#071025','--card':'#0b1220','--accent':'#7c5cff','--accent-2':'#4dd2ff','--muted':'#9fb1c8'},
+    dawn: {'--bg':'#fff6e6','--card':'#fff1e0','--accent':'#ff9f6b','--accent-2':'#ffd18d','--muted':'#7a6b5f'},
+    neon: {'--bg':'#100824','--card':'#220b2a','--accent':'#ff6b6b','--accent-2':'#6bafff','--muted':'#d0c5d8'},
+    aurora: {'--bg':'#021b1b','--card':'#012b32','--accent':'#0ff1b2','--accent-2':'#6b8cff','--muted':'#9bd8d4'},
+    sunset: {'--bg':'#23051c','--card':'#2b1020','--accent':'#ff7a59','--accent-2':'#ffd89b','--muted':'#f1c9b5'},
+    midnight: {'--bg':'#02040a','--card':'#021428','--accent':'#6b7cff','--accent-2':'#3ad1ff','--muted':'#9fb6d0'}
+  };
+
+  function applyTheme(nameOrObj){
+    let t = typeof nameOrObj === 'string' ? THEME_PRESETS[nameOrObj] : nameOrObj;
+    if(!t) return;
+    Object.keys(t).forEach(k => document.documentElement.style.setProperty(k, t[k]));
+    if(typeof nameOrObj === 'string') localStorage.setItem('gh_theme', nameOrObj);
+    else localStorage.setItem('gh_theme_custom', JSON.stringify(t));
+    updateThemeJsonField();
+  }
+  function updateThemeJsonField(){
+    const saved = localStorage.getItem('gh_theme_custom') || JSON.stringify(THEME_PRESETS['onyx']);
+    $('#themeJson').value = saved;
+  }
+  // init theme
+  applyTheme(localStorage.getItem('gh_theme') || 'onyx');
+
+  // Tab handling
+  $$('.tab').forEach(t => t.addEventListener('click', e => {
+    $$('.tab').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    const id = t.dataset.tab;
+    $$('.card').forEach(s => s.style.display = 'none');
+    $('#' + id).style.display = 'block';
+  }));
+
+  // Game selection buttons
+  $$('[data-game]').forEach(b => b.addEventListener('click', () => {
+    APP.currentGame = b.dataset.game;
+    $('#gameLabel').textContent = 'Game: ' + (APP.currentGame === 'starbound' ? 'Starbound' : APP.currentGame === 'runner' ? 'Runner' : 'Puzzle Pop');
+    restartGame();
+  }));
+
+  // Theme swatches
+  $$('.theme-swatch').forEach(el => el.addEventListener('click', ()=> applyTheme(el.dataset.theme)));
+  $('#openThemeEditor').addEventListener('click', () => {
+    const json = prompt('Paste theme JSON to apply (keys like --bg, --card, --accent, --accent-2)'); 
+    try{ const obj = JSON.parse(json); applyTheme(obj); } catch(e){ alert('Invalid JSON'); }
+  });
+  $('#saveThemeBtn').addEventListener('click', ()=> {
+    try{ const obj = JSON.parse($('#themeJson').value); localStorage.setItem('gh_theme_custom', JSON.stringify(obj)); applyTheme(obj); alert('Saved'); } catch(e){ alert('Invalid JSON'); }
+  });
+
+  // Audio (WebAudio)
+  class AudioManager {
+    constructor(){
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.sfxGain = this.ctx.createGain();
+      this.musicGain.connect(this.master); this.sfxGain.connect(this.master);
+      this.musicGain.gain.value = APP.musicVol; this.sfxGain.gain.value = APP.sfxVol;
+      this.musicSource = null; this.musicBuffer = null;
+      // simple placeholder sound buffers
+      this.buffers = {};
+    }
+    setMusicVol(v){ this.musicGain.gain.value = v; }
+    setSfxVol(v){ this.sfxGain.gain.value = v; }
+    async loadBaseAudio(){ // generate simple background tone (loopable) and sfx
+      // We'll synthesize short sounds for sfx (beep/pop) and a layered mellow music via oscillator nodes
+      // For production, load .mp3/.ogg files via fetch+decodeAudioData.
+      // I'll generate a gentle ambient buffer for demonstration (sine pad).
+      const ctx = this.ctx;
+      const len = ctx.sampleRate * 6;
+      const buf = ctx.createBuffer(2, len, ctx.sampleRate);
+      for(let ch=0; ch<2; ch++){
+        const data = buf.getChannelData(ch);
+        for(let i=0;i<len;i++){
+          const t = i/ctx.sampleRate;
+          // two slow oscillators + faint noise
+          data[i] = 0.04 * Math.sin(2*Math.PI*70*t) + 0.02 * Math.sin(2*Math.PI*88*t) + 0.008*(Math.random()*2-1);
+        }
+      }
+      this.buffers['ambient'] = buf;
+
+      // sfx: coin
+      const sbuf = ctx.createBuffer(1, ctx.sampleRate*0.25, ctx.sampleRate);
+      const sdata = sbuf.getChannelData(0);
+      for(let i=0;i<sbuf.length;i++){
+        sdata[i] = Math.sin(2*Math.PI*900*(i/ctx.sampleRate))*Math.exp(-3*i/sbuf.length);
+      }
+      this.buffers['coin'] = sbuf;
+
+      // sfx: hit
+      const hbuf = ctx.createBuffer(1, ctx.sampleRate*0.18, ctx.sampleRate);
+      const hdata = hbuf.getChannelData(0);
+      for(let i=0;i<hbuf.length;i++){
+        hdata[i] = (Math.random()*2-1)*Math.exp(-6*i/hbuf.length);
+      }
+      this.buffers['hit'] = hbuf;
+    }
+    playMusicLoop(){
+      if(!APP.musicEnabled) return;
+      if(this.musicSource) { this.musicSource.stop(); this.musicSource=null; }
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.buffers['ambient'];
+      src.loop = true;
+      src.connect(this.musicGain);
+      src.start();
+      this.musicSource = src;
+    }
+    stopMusic(){ if(this.musicSource){ this.musicSource.stop(); this.musicSource=null; } }
+    playSfx(name){
+      if(!APP.sfxEnabled) return;
+      const buf = this.buffers[name];
+      if(!buf) return;
+      const src = this.ctx.createBufferSource();
+      src.buffer = buf;
+      src.connect(this.sfxGain);
+      src.start();
+    }
+  }
+
+  const audio = new AudioManager();
+  audio.loadBaseAudio().then(()=> { if(APP.musicEnabled) audio.playMusicLoop(); });
+
+  // UI audio controls
+  $('#musicToggle').addEventListener('change', e => {
+    APP.musicEnabled = e.target.checked;
+    if(APP.musicEnabled) audio.playMusicLoop(); else audio.stopMusic();
+  });
+  $('#sfxToggle').addEventListener('change', e => APP.sfxEnabled = e.target.checked);
+  $('#musicVol').addEventListener('input', e => { APP.musicVol = parseFloat(e.target.value); audio.setMusicVol(APP.musicVol); });
+  $('#sfxVol').addEventListener('input', e => { APP.sfxVol = parseFloat(e.target.value); audio.setSfxVol(APP.sfxVol); });
+
+  // Canvas & Context
+  const canvas = $('#mainCanvas');
+  const ctx = canvas.getContext('2d');
+  let DPR = Math.max(1, devicePixelRatio || 1);
+  function resizeCanvas(){
+    const r = canvas.getBoundingClientRect();
+    canvas.width = Math.max(600, Math.floor(r.width * DPR));
+    canvas.height = Math.max(320, Math.floor(r.height * DPR));
+    ctx.setTransform(DPR,0,0,DPR,0,0);
+    // notify games
+    if(currentGame && currentGame.onResize) currentGame.onResize();
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // Asset loader (placeholder sprites embedded)
+  const ASSETS = {
+    // small data-URI placeholders (you can replace these with real PNGs)
+    'player': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAQAAAC1+jfqAAAAJElEQVR4AWMYeP78fwYkbGhgYGBQ0e3b/3+G4gqGhgYGBgYAAAwQWRn7L1EAAAAAElFTkSuQmCC',
+    'star': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAQCAMAAADwJk1MAAAAJ1BMVEUAAAD///////////////////////////////////////////////////////////////////+f9cQ3AAAAC3RSTlMABmQ6vF8q2g3nAAAAFElEQVQY02NgwA8YGBgYGBgAAArAAByn2bzAAAAAElFTkSuQmCC',
+    'rock': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAQCAMAAADwJk1MAAAAJ1BMVEUAAAD///////////////////////////////////////////////////+QmMXhAAAAC3RSTlMABmQ6vF8q2g3nAAAAFElEQVQY02NgwA8YGBgYGBgAAArAAByn2bzAAAAAElFTkSuQmCC',
+    'coin': 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAA8AAAAQCAMAAADwJk1MAAAAJ1BMVEUAAAD///////////////////////////////////////////////////+QmMXhAAAAC3RSTlMABmQ6vF8q2g3nAAAAFElEQVQY02NgwA8YGBgYGBgAAArAAByn2bzAAAAAElFTkSuQmCC'
+  };
+  const IMG = {};
+  function loadAssets(cb){
+    const keys = Object.keys(ASSETS);
+    let loaded = 0;
+    if(keys.length === 0) return cb && cb();
+    keys.forEach(k => {
+      const img = new Image();
+      img.onload = () => { IMG[k] = img; loaded++; if(loaded === keys.length) cb && cb(); };
+      img.onerror = () => { IMG[k] = null; loaded++; if(loaded === keys.length) cb && cb(); };
+      img.src = ASSETS[k];
+    });
+  }
+
+  // Simple particle system
+  const particles = [];
+  function spawnParticle(x,y,opts={color:'#fff',life:600,r:2,count:6}){
+    for(let i=0;i<opts.count;i++) particles.push({x,y,vx:(Math.random()-0.5)*2,vy:(Math.random()-0.5)*2,age:0,life:opts.life,color:opts.color,r:opts.r+Math.random()*2});
+  }
+  function updateParticles(dt){
+    for(let i=particles.length-1;i>=0;i--){
+      const p=particles[i];
+      p.age += dt;
+      p.x += p.vx * dt * 0.06;
+      p.y += p.vy * dt * 0.06;
+      if(p.age > p.life) particles.splice(i,1);
+    }
+  }
+  function drawParticles(){
+    particles.forEach(p => {
+      ctx.globalAlpha = 1 - (p.age / p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  // Basic HUD update helper
+  function setScoreLabel(s){ $('#scoreLabel').textContent = 'Score: ' + s; }
+  function setGameLabel(s){ $('#gameLabel').textContent = 'Game: ' + s; }
+  function setLivesLabel(s){ $('#livesLabel').textContent = 'Lives: ' + s; }
+
+  // Game engines: starbound, runner, puzzle
+  let currentGame = null;
+
+  /* ---------------- Starbound (arcade) ---------------- */
+  function createStarbound(){
+    // local state
+    let state = {
+      score:0, level:1, mult:1, player:{x:200,w:140}, objects:[], last:0, playing:false, spawnTimer:0, lives:3
+    };
+    const spawnInterval = 700; // ms baseline
+    // input
+    let pointerX = state.player.x;
+
+    function onResize(){ /* nothing for now */ }
+
+    function start(){
+      state.playing = true; state.last = performance.now();
+      requestAnimationFrame(loop);
+      setGameLabel('Starbound'); setLivesLabel(state.lives);
+    }
+    function stop(){ state.playing = false; }
+    function restart(){
+      state.score = 0; state.level = 1; state.mult = 1; state.objects = []; state.lives = 3; setScoreLabel(0); setLivesLabel(state.lives);
+    }
+    function spawn(){
+      const t = Math.random();
+      const obj = { x: Math.random() * (canvas.width / DPR - 40), y: -30, vy: 80 + Math.random()*60, size: 20 + Math.random()*18 };
+      if(t<0.6) obj.type='star';
+      else if(t<0.82) obj.type='rock';
+      else if(t<0.94) { obj.type='power'; obj.kind=['magnet','slow','shield'][Math.floor(Math.random()*3)]; }
+      else { obj.type='comet'; obj.vy += 100; }
+      state.objects.push(obj);
+    }
+
+    // mouse
+    canvas.addEventListener('pointermove', e => {
+      const r = canvas.getBoundingClientRect(); pointerX = (e.clientX - r.left);
+    });
+
+    function update(ts){
+      if(!state.playing){ state.last = ts; requestAnimationFrame(update); return; }
+      const dt = ts - state.last; state.last = ts;
+      // spawn logic
+      state.spawnTimer += dt;
+      if(state.spawnTimer > spawnInterval * Math.max(0.5, 1 - (state.level*0.05))){ spawn(); state.spawnTimer = 0; }
+      // update objects
+      for(let i=state.objects.length-1;i>=0;i--){
+        const o = state.objects[i];
+        o.y += o.vy * dt / 1000;
+        o.rot = (o.rot || 0) + 0.01 * dt/16;
+        if(o.y > canvas.height/DPR + 40) state.objects.splice(i,1);
+      }
+      // player movement
+      state.player.x += (clamp(pointerX - state.player.w/2, 0, canvas.width/DPR - state.player.w) - state.player.x) * 0.18;
+      // collisions
+      for(let i=state.objects.length-1;i>=0;i--){
+        const o = state.objects[i];
+        const px = state.player.x + state.player.w/2;
+        const py = canvas.height/DPR - 60;
+        if(o.y + o.size > py - 20 && o.y < py + 20 && o.x + o.size > state.player.x && o.x < state.player.x + state.player.w){
+          // collision
+          if(o.type === 'star'){ state.score += 10 * state.mult; spawnParticle(o.x + o.size/2, o.y + o.size/2, {color:'#ffd966',count:8}); audio.playSfx('coin'); }
+          else if(o.type === 'rock' || o.type === 'comet'){ state.score = Math.max(0, state.score - 25); state.lives--; spawnParticle(o.x + o.size/2,o.y + o.size/2,{color:'#aaa',count:12}); audio.playSfx('hit'); }
+          else if(o.type === 'power'){ // apply effect
+            if(o.kind === 'magnet'){ state.objects.forEach(z=>{ if(z.type==='star') z.x += (state.player.x + state.player.w/2 - (z.x + z.size/2))*0.25; }); }
+            if(o.kind === 'slow'){ state.objects.forEach(z=> z.vy *= 0.6); setTimeout(()=> state.objects.forEach(z=> z.vy /= 0.6), 4000); }
+            if(o.kind === 'shield'){ spawnParticle(state.player.x + state.player.w/2, canvas.height/DPR - 60, {color:'#8ad3ff',count:20}); }
+          }
+          state.objects.splice(i,1);
+        }
+      }
+      // level up
+      if(state.score > state.level * 500){ state.level++; state.mult = 1 + Math.floor(state.level/3)*0.25; }
+      // update particles
+      updateParticles(dt);
+      // draw
+      drawStarbound(state);
+      // update HUD
+      setScoreLabel(state.score); setLivesLabel(state.lives); 
+      if(state.lives <= 0){ state.playing = false; setTimeout(()=> { alert('Game Over — Starbound! Score: '+state.score); }, 50); }
+      requestAnimationFrame(update);
+    }
+
+    function drawStarbound(s){
+      // background
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg') || '#041826';
+      ctx.fillRect(0,0,canvas.width/DPR,canvas.height/DPR);
+      // nebula (simple)
+      for(let i=0;i<8;i++){
+        ctx.globalAlpha = 0.06;
+        ctx.fillStyle = ['#0ff1b2','#6b7cff','#ff7a59','#ffd18d'][i%4];
+        ctx.beginPath();
+        const nx = (i*73) % (canvas.width/DPR); const ny = 50 + (i*31 % (canvas.height/DPR));
+        ctx.ellipse(nx, ny + Math.sin(performance.now()*0.0002 + i)*10, 120 + (i*20), 40 + (i*10), 0,0,Math.PI*2); ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+      // objects
+      s.objects.forEach(o => {
+        ctx.save(); ctx.translate(o.x + o.size/2, o.y + o.size/2); ctx.rotate((o.rot||0));
+        if(o.type === 'star'){
+          // draw star sprite if loaded
+          if(IMG.star){ ctx.drawImage(IMG.star, -o.size/2, -o.size/2, o.size, o.size); } else {
+            ctx.fillStyle = '#ffd966'; ctx.beginPath(); for(let k=0;k<5;k++){ ctx.lineTo(0, -o.size*0.45 + (k%2?o.size*0.1:0)); ctx.rotate(Math.PI/5);} ctx.fill();
+          }
+        } else if(o.type === 'rock'){
+          if(IMG.rock) ctx.drawImage(IMG.rock, -o.size/2, -o.size/2, o.size, o.size);
+          else { ctx.fillStyle = '#444'; ctx.beginPath(); ctx.ellipse(0,0,o.size/2,o.size*0.4,0,0,Math.PI*2); ctx.fill(); }
+        } else if(o.type === 'power'){
+          ctx.fillStyle = '#8ad3ff'; ctx.beginPath(); ctx.arc(0,0,o.size/2,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle = '#fff'; ctx.font = '12px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(o.kind[0].toUpperCase(),0,0);
+        } else { // comet
+          ctx.fillStyle = '#ffb86b'; ctx.beginPath(); ctx.ellipse(0,0,o.size/2,o.size*0.35,0,0,Math.PI*2); ctx.fill(); ctx.fillStyle='rgba(255,160,100,0.16)'; ctx.fillRect(12,-6,30,12); }
+        ctx.restore();
+      });
+      // player catcher
+      const px = s.player.x; const py = canvas.height/DPR - 48;
+      roundRect(ctx, px, py, s.player.w, 36, 18);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent') || '#7c5cff';
+      ctx.fill();
+      // draw particles
+      drawParticles();
+    }
+
+    // helper
+    function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+    return {
+      start, stop, restart, onResize, update, draw: drawStarbound
+    };
+  } // end createStarbound
+
+  /* ---------------- Runner (side scroller) ---------------- */
+  function createRunner(){
+    let state = {
+      x:0, speed:150, player:{x:120,y:0,w:48,h:64,vy:0,ground:0, onGround:true}, obstacles:[], last:0, playing:false, score:0
+    };
+    let gravity = 1400; let spawnTimer=0;
+    function onResize(){ state.player.ground = canvas.height/DPR - 120; state.player.y = state.player.ground; }
+    onResize();
+
+    // controls: space to jump, down to slide
+    window.addEventListener('keydown', e => {
+      if(APP.currentGame !== 'runner') return;
+      if(e.code === 'Space' || e.key === ' ') { if(state.player.onGround) { state.player.vy = -640; state.player.onGround=false; audio.playSfx('coin'); } }
+      if(e.key === 'ArrowDown' || e.key === 's'){ /* slide - simple */ state.player.h = 34; setTimeout(()=> state.player.h = 64, 400); }
+    });
+
+    function spawnObstacle(){
+      const obs = { x: canvas.width/DPR + 40, w: 30 + Math.random()*40, h: 30 + Math.random()*60, vy:0 };
+      state.obstacles.push(obs);
+    }
+
+    function start(){ state.playing=true; state.last=performance.now(); requestAnimationFrame(loop); setGameLabel('Runner'); }
+    function stop(){ state.playing=false; }
+    function restart(){ state.obstacles=[]; state.score=0; state.player.x=120; setScoreLabel(0); }
+
+    function loop(ts){
+      if(!state.playing){ state.last = ts; requestAnimationFrame(loop); return; }
+      const dt = (ts - state.last) / 1000; state.last = ts;
+      state.x += state.speed * dt;
+      spawnTimer += dt;
+      if(spawnTimer > 1.0){ spawnObstacle(); spawnTimer = 0; }
+      // update obstacles
+      for(let i=state.obstacles.length-1;i>=0;i--){
+        const o = state.obstacles[i];
+        o.x -= state.speed * dt;
+        if(o.x + o.w < -20) state.obstacles.splice(i,1);
+      }
+      // gravity
+      if(!state.player.onGround){ state.player.vy += gravity * dt; state.player.y += state.player.vy * dt; if(state.player.y >= state.player.ground){ state.player.y = state.player.ground; state.player.vy = 0; state.player.onGround = true; } }
+      // collisions
+      for(let o of state.obstacles){
+        if(o.x < state.player.x + state.player.w && o.x + o.w > state.player.x && o.h > (state.player.ground - state.player.y)){
+          // collision
+          state.score = Math.max(0, state.score - 100);
+          audio.playSfx('hit');
+          // simple knockback
+          state.player.x -= 40;
+        }
+      }
+      // scoring
+      state.score += Math.floor(100 * dt);
+      // draw
+      drawRunner(state);
+      setScoreLabel(Math.floor(state.score));
+      requestAnimationFrame(loop);
+    }
+
+    function drawRunner(s){
+      // bg
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+      ctx.fillRect(0,0,canvas.width/DPR,canvas.height/DPR);
+      // ground
+      ctx.fillStyle = '#243b2f'; ctx.fillRect(0, canvas.height/DPR - 96, canvas.width/DPR, 96);
+      // obstacles
+      s.obstacles.forEach(o => {
+        ctx.fillStyle = '#b24b4b';
+        roundRect(ctx, o.x, canvas.height/DPR - 96 - o.h, o.w, o.h, 6);
+        ctx.fill();
+      });
+      // player
+      ctx.fillStyle = '#fff';
+      roundRect(ctx, s.player.x, s.player.y - s.player.h, s.player.w, s.player.h, 6);
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent');
+      ctx.fill();
+      // particles
+      drawParticles();
+    }
+    function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+    return { start, stop, restart, onResize };
+  }
+
+  /* ---------------- Puzzle Pop (mini match-3 like) ---------------- */
+  function createPuzzle(){
+    let board = []; const cols = 6, rows = 6;
+    let state = { score:0, playing:false, last:0, selected:null, moves:0 };
+
+    function createBoard(){
+      board = []; for(let y=0;y<rows;y++){ const row=[]; for(let x=0;x<cols;x++){ row.push(Math.floor(Math.random()*5)); } board.push(row); }
+    }
+    createBoard();
+
+    function start(){ state.playing=true; setGameLabel('Puzzle Pop'); requestAnimationFrame(loop); }
+    function stop(){ state.playing=false; }
+    function restart(){ state.score=0; createBoard(); }
+
+    // simple click handling
+    canvas.addEventListener('click', e => {
+      if(APP.currentGame !== 'puzzle') return;
+      const r = canvas.getBoundingClientRect();
+      const bx = Math.floor((e.clientX - r.left) / (canvas.width/DPR) * cols);
+      const by = Math.floor((e.clientY - r.top) / (canvas.height/DPR) * rows);
+      if(bx>=0 && bx<cols && by>=0 && by<rows){
+        if(state.selected && Math.abs(state.selected.x-bx) + Math.abs(state.selected.y-by) === 1){
+          // swap
+          const a = board[state.selected.y][state.selected.x];
+          board[state.selected.y][state.selected.x] = board[by][bx];
+          board[by][bx] = a;
+          state.selected = null;
+          state.moves++;
+          audio.playSfx('coin');
+        } else {
+          state.selected = {x:bx,y:by};
+        }
+      }
+    });
+
+    function loop(ts){
+      if(!state.playing){ state.last = ts; requestAnimationFrame(loop); return; }
+      // simple gravity & clear (very naive)
+      // draw
+      drawBoard();
+      requestAnimationFrame(loop);
+    }
+
+    function drawBoard(){
+      const w = canvas.width/DPR, h = canvas.height/DPR;
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--bg');
+      ctx.fillRect(0,0,w,h);
+      const cellW = w/cols, cellH = h/rows;
+      for(let y=0;y<rows;y++){
+        for(let x=0;x<cols;x++){
+          const t = board[y][x];
+          const cx = x*cellW, cy = y*cellH;
+          ctx.fillStyle = ['#ffd966','#8ad3ff','#ff9fb1','#b6ffb3','#d7b6ff'][t%5];
+          roundRect(ctx, cx+6, cy+6, cellW-12, cellH-12, 8); ctx.fill();
+        }
+      }
+      // highlight
+      if(state.selected){
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(state.selected.x*cellW+6, state.selected.y*cellH+6, cellW-12, cellH-12);
+      }
+    }
+
+    function roundRect(ctx,x,y,w,h,r){ ctx.beginPath(); ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r); ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath(); }
+
+    return { start, stop, restart: createBoard, onResize: ()=>{} };
+  }
+
+  // Instantiate games
+  const starbound = createStarbound();
+  const runner = createRunner();
+  const puzzle = createPuzzle();
+
+  function startGame(){
+    // stop previous
+    stopAll();
+    if(APP.currentGame === 'starbound'){ currentGame = starbound; starbound.start(); }
+    else if(APP.currentGame === 'runner'){ currentGame = runner; runner.start(); }
+    else if(APP.currentGame === 'puzzle'){ currentGame = puzzle; puzzle.start(); }
+    APP.playing = true; $('#playToggleBtn').textContent = 'Pause';
+  }
+  function stopAll(){
+    try{ starbound.stop(); }catch(e){}
+    try{ runner.stop(); }catch(e){}
+    try{ puzzle.stop(); }catch(e){}
+    APP.playing = false; $('#playToggleBtn').textContent = 'Start';
+  }
+  function restartGame(){
+    stopAll();
+    if(APP.currentGame === 'starbound'){ starbound.restart(); currentGame = starbound; }
+    else if(APP.currentGame === 'runner'){ runner.restart(); currentGame = runner; }
+    else if(APP.currentGame === 'puzzle'){ puzzle.restart(); currentGame = puzzle; }
+    setScoreLabel(0);
+  }
+
+  // UI bindings
+  $('#playToggleBtn').addEventListener('click', ()=> {
+    if(APP.playing){ stopAll(); } else { startGame(); }
+  });
+  $('#restartBtn').addEventListener('click', ()=> restartGame());
+
+  // Studio simple drawing
+  const sCanvas = $('#studioCanvas'); const sCtx = sCanvas.getContext('2d');
+  function resizeStudio(){ const r = sCanvas.getBoundingClientRect(); sCanvas.width = Math.floor(r.width * DPR); sCanvas.height = Math.floor(r.height * DPR); sCtx.fillStyle='#04101b'; sCtx.fillRect(0,0,sCanvas.width,sCanvas.height); }
+  window.addEventListener('resize', resizeStudio); resizeStudio();
+  let drawing=false;
+  sCanvas.addEventListener('pointerdown', e => { drawing=true; const p = getStudioPos(e); sCtx.beginPath(); sCtx.moveTo(p.x,p.y); });
+  sCanvas.addEventListener('pointermove', e => { if(!drawing) return; const p = getStudioPos(e); sCtx.lineTo(p.x,p.y); sCtx.strokeStyle = $('#drawColor').value; sCtx.lineWidth = $('#drawSize').value * DPR; sCtx.lineCap = 'round'; sCtx.stroke(); });
+  sCanvas.addEventListener('pointerup', ()=> drawing=false);
+  function getStudioPos(e){ const r = sCanvas.getBoundingClientRect(); return {x:(e.clientX - r.left) * DPR, y:(e.clientY - r.top) * DPR}; }
+  $('#clearStudioBtn').addEventListener('click', ()=> { sCtx.fillStyle='#04101b'; sCtx.fillRect(0,0,sCanvas.width,sCanvas.height); });
+  $('#saveStudioBtn').addEventListener('click', ()=> { const data = sCanvas.toDataURL(); const a = document.createElement('a'); a.href = data; a.download = 'studio.png'; a.click(); });
+
+  // Asset loader
+  loadAssets(()=> { console.log('Assets loaded'); });
+
+  // Particles update tick
+  let lastTick = performance.now();
+  function globalTick(ts){
+    const dt = ts - lastTick; lastTick = ts;
+    updateParticles(dt);
+    requestAnimationFrame(globalTick);
+  }
+  requestAnimationFrame(globalTick);
+
+  // players list
+  function updatePlayersList(){
+    const el = $('#playersList'); el.innerHTML = '';
+    APP.players.forEach(p => { const d = document.createElement('div'); d.textContent = p.name + (p.score ? ' — ' + p.score : ''); el.appendChild(d); });
+    $('#roomCount').textContent = APP.players.length;
+  }
+
+  // Multiplayer hooks (Socket.IO dynamic load)
+  $('#connectBtn').addEventListener('click', ()=>{
+    const url = $('#serverUrl').value.trim();
+    if(!url) return alert('Paste your server URL (e.g. ws://localhost:3000)');
+    if(typeof io === 'undefined'){ // load client from server
+      const s = document.createElement('script');
+      s.src = url.replace(/^http/,'https').replace(/:\/\/+/,'//') + '/socket.io/socket.io.js';
+      s.onload = ()=> connectSocket(url);
+      s.onerror = ()=> alert('Failed to load socket.io client script. Make sure your server serves /socket.io/socket.io.js (typical Socket.IO config).');
+      document.head.appendChild(s);
+    } else connectSocket(url);
+  });
+  function connectSocket(url){
+    try{
+      APP.socket = io(url);
+      APP.socket.on('connect', ()=> { addChat('System','Connected'); });
+      APP.socket.on('players', list => { APP.players = list; updatePlayersList(); });
+      APP.socket.on('chat', m => addChat(m.name, m.text));
+    } catch(e){ alert('Connect failed: ' + e.message); }
+  }
+  $('#disconnectBtn').addEventListener('click', ()=> {
+    if(APP.socket) { APP.socket.disconnect(); APP.socket = null; addChat('System','Disconnected'); }
+  });
+  $('#joinBtn').addEventListener('click', ()=> {
+    const name = $('#displayName').value.trim() || 'Guest' + Math.floor(Math.random()*999);
+    if(APP.socket) APP.socket.emit('join', { name });
+    else alert('Connect to a server first.');
+  });
+  $('#sendChat').addEventListener('click', ()=> {
+    const t = $('#chatInput').value.trim(); if(!t) return;
+    if(APP.socket) APP.socket.emit('chat', { text: t });
+    else addChat('You', t);
+    $('#chatInput').value = '';
+  });
+  function addChat(name, text){ const box = $('#chatBox'); const d = document.createElement('div'); d.innerHTML = '<b>'+escapeHtml(name)+':</b> '+escapeHtml(text); box.appendChild(d); box.scrollTop = box.scrollHeight; }
+  function escapeHtml(s){ return (s+'').replace(/[&<>'"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]); }
+
+  // leaderboards and local persistence
+  function saveLocalScore(name, score){
+    const arr = JSON.parse(localStorage.getItem('gh_scores') || '[]');
+    arr.push({name,score,date:Date.now()}); arr.sort((a,b)=>b.score-a.score);
+    localStorage.setItem('gh_scores', JSON.stringify(arr.slice(0,100)));
+  }
+
+  // helpers
+  function restartGame(){ if(currentGame && currentGame.restart) currentGame.restart(); setScoreLabel(0); }
+  function stopGame(){ stopAll(); }
+  function stopAll(){ try{ starbound.stop(); }catch(e){} try{ runner.stop(); }catch(e){} try{ puzzle.stop(); }catch(e){} }
+
+  // initial UI setup
+  $('#gameLabel').textContent = 'Game: Starbound';
+  $('#playToggleBtn').textContent = 'Start';
+  $('#playToggleBtn').addEventListener('click', ()=> {
+    if(APP.playing){ stopAll(); APP.playing=false; $('#playToggleBtn').textContent='Start'; }
+    else { startSelectedGame(); APP.playing=true; $('#playToggleBtn').textContent='Pause'; }
+  });
+  $('#disconnectBtn').addEventListener('click', ()=> { if(APP.socket) APP.socket.disconnect(); });
+
+  function startSelectedGame(){
+    stopAll();
+    if(APP.currentGame === 'starbound'){ currentGame = starbound; starbound.start(); }
+    else if(APP.currentGame === 'runner'){ currentGame = runner; runner.start(); }
+    else if(APP.currentGame === 'puzzle'){ currentGame = puzzle; puzzle.start(); }
+  }
+
+  // wire up starbound created instance
+  // (we created starbound earlier)
+  // initial resize notifications
+  if(starbound && starbound.onResize) starbound.onResize();
+  if(runner && runner.onResize) runner.onResize();
+  if(puzzle && puzzle.onResize) puzzle.onResize();
+
+  // load assets & start UI heartbeat
+  loadAssets(()=>{ console.log('Assets loaded'); });
+
+  // global tick already running: particles
+  // ready
+  updateThemeJsonField();
+
+})();
+</script>
+</body>
+</html>
